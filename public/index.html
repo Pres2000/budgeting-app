@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Budget Tracker</title>
+		<link rel="stylesheet" href="styles.css" />
+	</head>
+	<body>
+		<div class="container">
+			<header>
+				<h1>Budget Tracker</h1>
+				<p class="subtitle">
+					Upload your bank transactions to categorize and analyze spending
+				</p>
+			</header>
+
+			<!-- Upload Section -->
+			<section id="uploadSection" class="card upload-section">
+				<div id="dropZone" class="drop-zone">
+					<div class="drop-zone-content">
+						<svg
+							width="48"
+							height="48"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.5"
+						>
+							<path
+								d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"
+							/>
+						</svg>
+						<p>Drag & drop your CSV file here</p>
+						<p class="hint">Rabobank CSV export (.csv)</p>
+					</div>
+					<input type="file" id="fileInput" accept=".csv" hidden />
+				</div>
+				<div id="fileInfo" class="file-info" hidden>
+					<span id="fileName"></span>
+					<button id="clearFile" class="btn-clear">Remove</button>
+				</div>
+				<button id="uploadBtn" class="btn-primary" disabled>
+					Upload & Process
+				</button>
+			</section>
+
+			<!-- Categorization Modal (hidden by default) -->
+			<div id="catModal" class="modal-backdrop hidden">
+				<div class="modal">
+					<div class="modal-header">
+						<h3 id="modalTitle">Categorize Transaction</h3>
+						<button id="modalClose" class="icon-btn" aria-label="Close">
+							×
+						</button>
+					</div>
+					<div class="modal-body">
+						<div class="modal-row">
+							<label for="modalGroup">Group</label>
+							<select id="modalGroup">
+								<option value="">-- Select group --</option>
+							</select>
+							<input
+								id="modalGroupCustom"
+								type="text"
+								placeholder="Custom group"
+								class="custom-input"
+								hidden
+							/>
+						</div>
+						<div class="modal-row">
+							<label for="modalCategory">Category</label>
+							<select id="modalCategory" disabled>
+								<option value="">-- Select category --</option>
+							</select>
+							<input
+								id="modalCategoryCustom"
+								type="text"
+								placeholder="Custom category"
+								class="custom-input"
+								hidden
+							/>
+						</div>
+						<div class="modal-row">
+							<label for="modalType">Type</label>
+							<select id="modalType">
+								<option value="expense">expense</option>
+								<option value="income">income</option>
+								<option value="transfer">transfer</option>
+							</select>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button id="modalCancel" class="btn-secondary">Cancel</button>
+						<button id="modalApply" class="btn-primary">Apply</button>
+					</div>
+				</div>
+			</div>
+
+			<!-- Progress Indicator -->
+			<section id="progressSection" class="card" hidden>
+				<h2>Processing</h2>
+				<div class="progress-steps">
+					<div class="progress-step" id="stepParse">
+						<div class="step-icon pending"></div>
+						<span>Parsing CSV</span>
+					</div>
+					<div class="progress-step" id="stepCategorize">
+						<div class="step-icon pending"></div>
+						<span>Categorizing transactions</span>
+					</div>
+					<div class="progress-step" id="stepSheets">
+						<div class="step-icon pending"></div>
+						<span>Writing to Google Sheets</span>
+					</div>
+					<div class="progress-step" id="stepDone">
+						<div class="step-icon pending"></div>
+						<span>Done</span>
+					</div>
+				</div>
+			</section>
+
+			<!-- Error Display -->
+			<div id="errorDisplay" class="error-message" hidden></div>
+
+			<!-- Results Section -->
+			<section id="results" hidden>
+				<!-- Status Banners -->
+				<div id="duplicateBanner" class="banner banner-info" hidden>
+					All transactions were already in your Google Sheet. No new rows added.
+				</div>
+				<div id="sheetsErrorBanner" class="banner banner-warning" hidden></div>
+
+				<!-- Google Sheets Link -->
+				<div class="card sheet-link-card" hidden>
+					<a id="sheetLink" href="#" target="_blank" class="btn-sheet"
+						>Open Google Sheet</a
+					>
+				</div>
+
+				<!-- Summary Cards -->
+				<div class="summary-grid">
+					<div class="card summary-card income">
+						<h3>Income</h3>
+						<p class="amount" id="totalIncome">-</p>
+					</div>
+					<div class="card summary-card expenses">
+						<h3>Expenses</h3>
+						<p class="amount" id="totalExpenses">-</p>
+					</div>
+					<div class="card summary-card net">
+						<h3>Net</h3>
+						<p class="amount" id="netAmount">-</p>
+					</div>
+					<div class="card summary-card info">
+						<h3>Transactions</h3>
+						<p class="amount" id="totalTransactions">-</p>
+					</div>
+				</div>
+
+				<!-- Categorization Stats -->
+				<div class="card stats-bar">
+					<div class="stat-item">
+						<span class="stat-label">By rules</span>
+						<span class="stat-value" id="statRules">-</span>
+					</div>
+					<div class="stat-item">
+						<span class="stat-label">By AI</span>
+						<span class="stat-value" id="statClaude">-</span>
+					</div>
+					<div class="stat-item">
+						<span class="stat-label">Manual</span>
+						<span class="stat-value" id="statManual">-</span>
+					</div>
+					<div class="stat-item">
+						<span class="stat-label">Uncategorized</span>
+						<span class="stat-value" id="statUncat">-</span>
+					</div>
+					<div class="stat-item">
+						<span class="stat-label">Added to sheet</span>
+						<span class="stat-value" id="statSheets">-</span>
+					</div>
+				</div>
+
+				<!-- Category Breakdown -->
+				<div class="card">
+					<h2>Spending by Category</h2>
+					<div id="categoryBreakdown" class="category-list"></div>
+				</div>
+
+				<!-- Uncategorized Transactions - Review Interface -->
+				<div id="uncategorizedSection" class="card" hidden>
+					<div class="review-header">
+						<h2>Review Uncategorized (<span id="uncatCount">0</span>)</h2>
+						<div class="review-actions">
+							<button id="aiCategorizeBtn" class="btn-ai">
+								Categorize with AI
+							</button>
+							<button id="saveReviewBtn" class="btn-save" disabled>
+								Save All
+							</button>
+							<span id="saveStatus" class="save-status" hidden>Saved</span>
+						</div>
+					</div>
+					<p class="hint">
+						Assign categories manually or use AI for remaining items.
+					</p>
+					<div id="aiProgress" class="banner banner-info" hidden>
+						<span class="loading-spinner-small"></span> AI is categorizing your
+						transactions...
+					</div>
+					<div id="uncategorizedList" class="review-list"></div>
+				</div>
+
+				<!-- All Transactions -->
+				<div class="card">
+					<h2>All Transactions</h2>
+					<div class="table-wrapper">
+						<table id="transactionTable">
+							<thead>
+								<tr>
+									<th>Date</th>
+									<th>Counterparty</th>
+									<th>Amount</th>
+									<th>Group</th>
+									<th>Category</th>
+									<th>Type</th>
+								</tr>
+							</thead>
+							<tbody id="transactionBody"></tbody>
+						</table>
+					</div>
+				</div>
+
+				<!-- Upload Another -->
+				<div class="upload-another">
+					<button id="uploadAnotherBtn" class="btn-secondary">
+						Upload Another Month
+					</button>
+				</div>
+			</section>
+
+			<!-- Insights Section (independent of upload results) -->
+			<section id="insightsSection" class="card" hidden>
+				<h2>Financial Insights</h2>
+
+				<!-- Month Selector -->
+				<p class="hint">Select months to analyze:</p>
+				<div id="monthCheckboxes" class="month-checkboxes"></div>
+
+				<!-- Type Toggle -->
+				<div class="insight-type-toggle">
+					<button class="toggle-btn active" data-type="monthly">
+						Monthly Analysis
+					</button>
+					<button class="toggle-btn" data-type="trend">Trend Analysis</button>
+				</div>
+
+				<!-- Actions -->
+				<div class="insights-actions">
+					<button id="insightsBtn" class="btn-insights" disabled>
+						Generate AI Insights
+					</button>
+					<button id="saveInsightsBtn" class="btn-save-insights" hidden>
+						Save to Google Sheets
+					</button>
+				</div>
+
+				<!-- Loading & Content -->
+				<div id="insightsLoading" class="insights-loading" hidden>
+					<div class="loading-spinner"></div>
+					<p>Analyzing your finances...</p>
+				</div>
+				<div id="insightsContent"></div>
+			</section>
+		</div>
+
+		<script src="app.js"></script>
+	</body>
+</html>
